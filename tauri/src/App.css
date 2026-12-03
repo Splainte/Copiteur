@@ -558,11 +558,26 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+/* Avant le clic : place reservee mais invisible (hauteur constante). */
+.del-progress.is-idle {
+  visibility: hidden;
+}
+/* Une seule ligne de hauteur fixe, quel que soit le message. */
 .del-progress-line {
   display: flex;
   align-items: center;
   gap: 7px;
+  height: 18px;
   margin-bottom: 6px;
+}
+.del-progress-line.is-err {
+  color: var(--cp-err);
+}
+.del-progress-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .del-progress-bar {
   height: 4px;
@@ -574,10 +589,6 @@
   height: 100%;
   background: var(--cp-err);
   transition: width 0.2s ease;
-}
-.del-progress-err {
-  margin-top: 8px;
-  color: var(--cp-err);
 }
 .btn-ghost:disabled {
   opacity: 0.5;
