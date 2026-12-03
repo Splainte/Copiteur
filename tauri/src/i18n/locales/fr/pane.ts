@@ -85,6 +85,14 @@ export default {
   "pane.del.permanent": " — suppression définitive",
   "pane.del.no": "Non",
   "pane.del.yes": "Oui, supprimer",
+  // Pendant la suppression (la fenetre reste ouverte jusqu'a la fin).
+  "pane.del.running": "Suppression en cours… {done} / {total}",
+  "pane.del.stop": "Arrêter",
+  "pane.del.stopping": "Arrêt après l'élément en cours…",
+  "pane.del.stopped": "Arrêté : {done} sur {total} supprimés.",
+  "pane.del.failed_one": "{n} élément n'a pas pu être supprimé — détail dans le journal.",
+  "pane.del.failed_other": "{n} éléments n'ont pas pu être supprimés — détail dans le journal.",
+  "pane.del.close": "Fermer",
 
   // Journal. {path} = « Ton PC /dossier/nom ».
   "pane.log.deleted": "Suppression définitive : {path}",
