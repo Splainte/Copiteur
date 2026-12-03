@@ -552,6 +552,50 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Avancement de la suppression (la confirmation reste ouverte jusqu'au bout). */
+.del-progress {
+  margin: -6px 0 16px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.del-progress-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.del-progress-bar {
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--cp-err) 15%, var(--cp-control));
+}
+.del-progress-bar > div {
+  height: 100%;
+  background: var(--cp-err);
+  transition: width 0.2s ease;
+}
+.del-progress-err {
+  margin-top: 8px;
+  color: var(--cp-err);
+}
+.btn-ghost:disabled {
+  opacity: 0.5;
+}
+/* Pendant la suppression, le bouton reste rouge (estompe), pas bleu. */
+.btn-accent.btn-danger:disabled {
+  background: var(--cp-err);
+  opacity: 0.5;
+}
+/* Dans la liste : deja efface (barre + estompe) / en cours d'effacement. */
+.is-deleted {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.is-deleting {
+  opacity: 0.6;
+}
+
 /* ---- Renommage sur place -------------------------------------------------- */
 .rename-input {
   flex: 1 1 auto;

@@ -76,6 +76,13 @@ export default {
   "pane.del.permanent": " — permanent deletion",
   "pane.del.no": "No",
   "pane.del.yes": "Yes, delete",
+  "pane.del.running": "Deleting… {done} / {total}",
+  "pane.del.stop": "Stop",
+  "pane.del.stopping": "Stopping after the current item…",
+  "pane.del.stopped": "Stopped: {done} of {total} deleted.",
+  "pane.del.failed_one": "{n} item couldn't be deleted — see the log for details.",
+  "pane.del.failed_other": "{n} items couldn't be deleted — see the log for details.",
+  "pane.del.close": "Close",
 
   "pane.log.deleted": "Permanently deleted: {path}",
   "pane.log.deleteFailed": "Couldn't delete: {path} — {err}",

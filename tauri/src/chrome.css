@@ -542,6 +542,12 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-bottom-color: rgba(0, 0, 0, 0.4);
 }
+/* Le bouton destructif reste rouge : sans ca, le bleu Fluent ci-dessus
+   (plus specifique) repeignait « Oui, supprimer » en bleu sous Windows. */
+.app[data-os="windows"] .btn-accent.btn-danger {
+  background: var(--cp-err);
+  color: #fff;
+}
 .app[data-os="windows"] .modal {
   border-radius: 8px;
   padding: 24px;

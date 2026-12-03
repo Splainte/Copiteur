@@ -249,6 +249,25 @@ export function FilePane({
     computing: boolean;
     partial: boolean; // au moins un dossier n'a pas pu etre mesure
   } | null>(null);
+  // Avancement de la suppression. La confirmation reste ouverte pendant tout le
+  // travail : sur un serveur, effacer 24 gros fichiers prend plusieurs secondes,
+  // et une fenetre qui se ferme sans que rien ne bouge laisse croire que ca n'a
+  // pas marche (retour testeur). `finished` = termine mais on garde la fenetre
+  // pour annoncer un echec ou un arret.
+  const [delRun, setDelRun] = useState<{
+    done: number; // elements traites (reussis ou non)
+    total: number;
+    failed: number;
+    stopping: boolean;
+    stopped: boolean;
+    finished: boolean;
+  } | null>(null);
+  // Elements deja effaces (grises dans la liste) et celui en cours.
+  const [delGone, setDelGone] = useState<Set<string>>(() => new Set());
+  const [delCurrent, setDelCurrent] = useState<string | null>(null);
+  // Refs : lues pendant la boucle async, ou l'etat React serait fige.
+  const delBusy = useRef(false);
+  const delStop = useRef(false);
 
   // Renommage sur place (facon explorateur : la ligne devient un champ).
   const [renaming, setRenaming] = useState<{ path: string; value: string } | null>(
@@ -833,11 +852,21 @@ export function FilePane({
   }, [del, remote, entriesDir]);
   const doDelete = async () => {
     const items = del ?? [];
-    setDel(null);
+    // Garde contre le double declenchement (Entree + clic, double clic).
+    if (delBusy.current || !items.length) return;
+    delBusy.current = true;
+    delStop.current = false;
+    let done = 0;
+    let failed = 0;
+    setDelGone(new Set());
+    setDelRun({ done, total: items.length, failed, stopping: false, stopped: false, finished: false });
     for (const it of items) {
+      if (delStop.current) break;
+      setDelCurrent(it.Path);
       const a = fileAddr(remote, entriesDir, it.Name);
       try {
         await rc(it.IsDir ? "operations/purge" : "operations/deletefile", a);
+        setDelGone((g) => new Set(g).add(it.Path));
         logEvent(
           "info",
           "operation",
@@ -854,18 +883,41 @@ export function FilePane({
             err: String(e),
           }),
         );
+        failed += 1;
         /* on continue les autres */
       }
+      done += 1;
+      setDelRun((r) => r && { ...r, done, failed });
     }
+    const stopped = delStop.current && done < items.length;
+    delBusy.current = false;
+    setDelCurrent(null);
     setSelected(new Set());
-    sectionRef.current?.focus();
     load(entriesDir);
+    if (failed === 0 && !stopped) {
+      closeDel();
+    } else {
+      // On garde la fenetre pour dire ce qui n'a pas ete fait.
+      setDelRun((r) => r && { ...r, done, failed, stopped, stopping: false, finished: true });
+    }
   };
 
-  // Ferme la confirmation SANS supprimer, et rend le focus au panneau pour que
-  // les raccourcis clavier repartent aussitot (cf. sectionRef).
+  // Demande l'arret : l'element en cours (un purge rclone ne s'interrompt pas
+  // proprement) va jusqu'au bout, les suivants ne sont pas touches.
+  const stopDel = () => {
+    if (!delBusy.current) return;
+    delStop.current = true;
+    setDelRun((r) => r && { ...r, stopping: true });
+  };
+
+  // Ferme la confirmation (sans supprimer, ou apres coup), et rend le focus au
+  // panneau pour que les raccourcis clavier repartent aussitot (cf. sectionRef).
+  // Impossible pendant que la suppression tourne : on passe par « Arreter ».
   const closeDel = () => {
+    if (delBusy.current) return;
     setDel(null);
+    setDelRun(null);
+    setDelGone(new Set());
     sectionRef.current?.focus();
   };
 
@@ -876,17 +928,22 @@ export function FilePane({
   // ecoute au niveau `window` en phase de capture, donc AVANT React : peu importe
   // ou est le focus, le raccourci est intercepte (et le onKeyDown du panneau ne
   // le voit jamais).
+  const delFinished = !!delRun?.finished;
   useEffect(() => {
     if (!del) return;
     const onKey = (e: KeyboardEvent) => {
+      // Pendant la suppression : Echap = « Arreter », Entree ne fait rien.
+      // Une fois finie (fenetre gardee pour un echec/arret) : les deux ferment.
       if (e.key === "Enter") {
         e.preventDefault();
         e.stopPropagation();
-        doDelete();
+        if (delFinished) closeDel();
+        else doDelete();
       } else if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeDel();
+        if (delBusy.current) stopDel();
+        else closeDel();
       } else {
         // Bloque tout le reste (Suppr, lettres, fleches…) : rien ne doit agir
         // sur le panneau pendant qu'un prompt est ouvert.
@@ -896,9 +953,9 @@ export function FilePane({
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
     // doDelete/closeDel sont recrees a chaque rendu mais lisent l'etat courant
-    // via cloture ; `del` suffit comme declencheur.
+    // via cloture ; `del` + `delFinished` suffisent comme declencheurs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [del]);
+  }, [del, delFinished]);
 
   // ---- Nouveau dossier / renommer / deplacer -------------------------------
 
@@ -1901,7 +1958,9 @@ export function FilePane({
                       data-path={it.Path}
                       className={
                         (selected.has(it.Path) ? "row-selected" : "") +
-                        (dropRow === it.Path ? " row-drop" : "")
+                        (dropRow === it.Path ? " row-drop" : "") +
+                        (delGone.has(it.Path) ? " is-deleted" : "") +
+                        (delCurrent === it.Path ? " is-deleting" : "")
                       }
                       draggable={renaming?.path !== it.Path}
                       onDragStart={() => startDrag(it)}
@@ -1949,7 +2008,9 @@ export function FilePane({
                     className={
                       "tile" +
                       (selected.has(it.Path) ? " tile-selected" : "") +
-                      (dropRow === it.Path ? " tile-drop" : "")
+                      (dropRow === it.Path ? " tile-drop" : "") +
+                      (delGone.has(it.Path) ? " is-deleted" : "") +
+                      (delCurrent === it.Path ? " is-deleting" : "")
                     }
                     draggable={renaming?.path !== it.Path}
                     onDragStart={() => startDrag(it)}
@@ -2281,13 +2342,67 @@ export function FilePane({
               ) : null}
             </div>
 
+            {/* Avancement : la fenetre reste ouverte jusqu'au bout. */}
+            {delRun && (
+              <div className="del-progress">
+                {/* Fini avec echec mais sans arret : seul le message d'erreur parle. */}
+                {(!delRun.finished || delRun.stopped) && (
+                  <div className="del-progress-line">
+                    {!delRun.finished && <span className="ctx-spinner" />}
+                    <span>
+                      {delRun.finished
+                        ? t("pane.del.stopped", {
+                            done: delRun.done - delRun.failed,
+                            total: delRun.total,
+                          })
+                        : delRun.stopping
+                          ? t("pane.del.stopping")
+                          : t("pane.del.running", {
+                              done: delRun.done,
+                              total: delRun.total,
+                            })}
+                    </span>
+                  </div>
+                )}
+                <div className="del-progress-bar">
+                  <div style={{ width: `${(delRun.done / delRun.total) * 100}%` }} />
+                </div>
+                {delRun.finished && delRun.failed > 0 && (
+                  <div className="del-progress-err">
+                    {tn("pane.del.failed", delRun.failed)}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="modal-actions">
-              <button className="btn-ghost" onClick={closeDel}>
-                {t("pane.del.no")}
-              </button>
-              <button className="btn-accent btn-danger" onClick={doDelete}>
-                {t("pane.del.yes")}
-              </button>
+              {delRun?.finished ? (
+                <button className="btn-accent" onClick={closeDel}>
+                  {t("pane.del.close")}
+                </button>
+              ) : delRun ? (
+                <>
+                  <button
+                    className="btn-ghost"
+                    onClick={stopDel}
+                    disabled={delRun.stopping}
+                  >
+                    {t("pane.del.stop")}
+                  </button>
+                  <button className="btn-accent btn-danger" disabled>
+                    {t("pane.del.yes")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="btn-ghost" onClick={closeDel}>
+                    {t("pane.del.no")}
+                  </button>
+                  <button className="btn-accent btn-danger" onClick={doDelete}>
+                    {t("pane.del.yes")}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
