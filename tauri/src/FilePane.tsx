@@ -2342,38 +2342,44 @@ export function FilePane({
               ) : null}
             </div>
 
-            {/* Avancement : la fenetre reste ouverte jusqu'au bout. */}
-            {delRun && (
-              <div className="del-progress">
-                {/* Fini avec echec mais sans arret : seul le message d'erreur parle. */}
-                {(!delRun.finished || delRun.stopped) && (
-                  <div className="del-progress-line">
-                    {!delRun.finished && <span className="ctx-spinner" />}
-                    <span>
-                      {delRun.finished
-                        ? t("pane.del.stopped", {
-                            done: delRun.done - delRun.failed,
+            {/* Avancement : la fenetre reste ouverte jusqu'au bout. La zone est
+                TOUJOURS la (masquee avant le clic) et tient sur une seule ligne
+                + la barre, pour que la fenetre garde la meme hauteur a chaque
+                etape (confirmation, en cours, echec, arret). */}
+            <div className={"del-progress" + (delRun ? "" : " is-idle")}>
+              <div
+                className={
+                  "del-progress-line" +
+                  (delRun?.finished && delRun.failed > 0 ? " is-err" : "")
+                }
+              >
+                {delRun && !delRun.finished && <span className="ctx-spinner" />}
+                <span className="del-progress-text">
+                  {!delRun
+                    ? "\u00a0"
+                    : delRun.finished
+                      ? delRun.failed > 0
+                        ? tn("pane.del.failed", delRun.failed)
+                        : t("pane.del.stopped", {
+                            done: delRun.done,
                             total: delRun.total,
                           })
-                        : delRun.stopping
-                          ? t("pane.del.stopping")
-                          : t("pane.del.running", {
-                              done: delRun.done,
-                              total: delRun.total,
-                            })}
-                    </span>
-                  </div>
-                )}
-                <div className="del-progress-bar">
-                  <div style={{ width: `${(delRun.done / delRun.total) * 100}%` }} />
-                </div>
-                {delRun.finished && delRun.failed > 0 && (
-                  <div className="del-progress-err">
-                    {tn("pane.del.failed", delRun.failed)}
-                  </div>
-                )}
+                      : delRun.stopping
+                        ? t("pane.del.stopping")
+                        : t("pane.del.running", {
+                            done: delRun.done,
+                            total: delRun.total,
+                          })}
+                </span>
               </div>
-            )}
+              <div className="del-progress-bar">
+                <div
+                  style={{
+                    width: delRun ? `${(delRun.done / delRun.total) * 100}%` : 0,
+                  }}
+                />
+              </div>
+            </div>
 
             <div className="modal-actions">
               {delRun?.finished ? (
